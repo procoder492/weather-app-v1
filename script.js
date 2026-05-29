@@ -6,7 +6,7 @@ const gecodingReverseUrl = "https://nominatim.openstreetmap.org";
 const idSelector = (id) => {
   return document.querySelector(`#${id}`);
 }
-
+let toastInstance = null;
 const searchBtn = idSelector("search-btn");
 const searchInput = idSelector("search-input");
 const cityName = idSelector("city-name");
@@ -27,6 +27,29 @@ const unitWind = idSelector("unit-wind");
 const aqiStatus = idSelector("aqi-status");
 const aqiIndex = idSelector("aqi-index");
 const aqiAdvice = idSelector("aqi-advice");
+
+import Toastify from "toastify-js"
+import "toastify-js/src/toastify.css"
+
+const toastifyHelper = (text, bgColor) => {
+  if (toastInstance) {
+    toastInstance.hideToast()
+  }
+  toastInstance = Toastify({
+    text: text,
+    duration: 4000,
+    gravity: "top",
+    position: "center",
+
+    style: {
+      background: bgColor,
+      color: "#fff",
+      borderRadius: "12px",
+    },
+  })
+  toastInstance.showToast();
+}
+
 
 const weatherIcons = {
   // Clear
@@ -312,6 +335,7 @@ const geocodeCity = async (cityName) => {
     };
   } catch (error) {
     console.error("Geocoding Error:", error.message);
+    toastifyHelper("City not found", "#ef4444");
     return null;
   }
 };
@@ -547,20 +571,35 @@ function renderWeather(data) {
 //  Event Listner
 const handlerSearch = async () => {
   const val = searchInput.value.trim().toLowerCase();
-  if (!val) return;
+  searchBtn.disabled = true
   try {
+    if (!val) {
+      toastifyHelper("Please enter a city name", "#ef4444")
+      return;
+    }
     const response = await App(val);
+    if (!response) {
+      throw new Error("Data not found");
+    }
+    searchBtn.disabled = false;
+
+    toastifyHelper("Weather Fetched", "#22c55e")
     searchInput.value = "";
     validateData(response);
     renderWeather(response);
 
   } catch (error) {
     console.log("App Error", error.message);
+    searchBtn.disabled = false;
+    searchInput.value = "";
     return null;
 
   }
 
 }
+searchInput.addEventListener("click", () => {
+  searchBtn.disabled = false;
+})
 
 searchBtn.addEventListener("click", handlerSearch);
 
@@ -589,7 +628,8 @@ const gecodingReverseApi = async (lat, long) => {
 // Gecoding Location
 const currentLocation = (position) => {
   if (!position?.coords) {
-    console.log("Location not found");
+    console.error("Location not found");
+    return null;
   }
   const lat = position?.coords?.latitude;
   const long = position?.coords?.longitude;
@@ -614,3 +654,4 @@ window.addEventListener("load", async () => {
   }
 
 })
+
