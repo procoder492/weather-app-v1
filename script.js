@@ -2,7 +2,7 @@
 const geoApiUrl = "https://geocoding-api.open-meteo.com/v1";
 const forecastApiUrl = "https://api.open-meteo.com/v1";
 const airQualityApiUrl = "https://air-quality-api.open-meteo.com/v1";
-
+const gecodingReverseUrl = "https://nominatim.openstreetmap.org";
 const idSelector = (id) => {
   return document.querySelector(`#${id}`);
 }
@@ -451,97 +451,97 @@ const validateData = (data) => {
 }
 // DOM
 function renderLocation(location) {
-    locationContainer.classList.remove("text-primary");
-    locationContainer.classList.add("text-text-secondary");
+  locationContainer.classList.remove("text-primary");
+  locationContainer.classList.add("text-text-secondary");
 
-    cityName.textContent = location?.name;
-    countryName.textContent = `, ${location?.country}`;
+  cityName.textContent = location?.name;
+  countryName.textContent = `, ${location?.country}`;
 }
 function renderTemperature(currentWeather, units) {
-    currTemp.classList.add("text-white");
+  currTemp.classList.add("text-white");
 
-    currTemp.textContent = Math.round(
-        currentWeather?.temperature_2m
-    );
+  currTemp.textContent = Math.round(
+    currentWeather?.temperature_2m
+  );
 
-    currTempUnit.textContent = units?.temperature_2m;
+  currTempUnit.textContent = units?.temperature_2m;
 
-    appTemp.textContent = Math.round(
-        currentWeather?.apparent_temperature
-    );
+  appTemp.textContent = Math.round(
+    currentWeather?.apparent_temperature
+  );
 
-    appTempUnit.textContent =
-        units?.apparent_temperature;
+  appTempUnit.textContent =
+    units?.apparent_temperature;
 }
 
 function renderWeatherCondition(weatherInfo) {
-    wIcons.src = weatherInfo?.icon;
-    wCondition.textContent = weatherInfo?.name;
+  wIcons.src = weatherInfo?.icon;
+  wCondition.textContent = weatherInfo?.name;
 }
 function renderHumidity(currentWeather, units) {
-    hSpan.classList.add("text-white");
+  hSpan.classList.add("text-white");
 
-    humidity.textContent =
-        currentWeather?.relative_humidity_2m;
+  humidity.textContent =
+    currentWeather?.relative_humidity_2m;
 
-    unitHumidity.textContent =
-        units?.relative_humidity_2m;
+  unitHumidity.textContent =
+    units?.relative_humidity_2m;
 }
 function renderWind(currentWeather, units) {
-    wSpan.classList.add("text-white");
+  wSpan.classList.add("text-white");
 
-    wind.textContent =
-        currentWeather?.wind_speed_10m;
+  wind.textContent =
+    currentWeather?.wind_speed_10m;
 
-    unitWind.textContent =
-        units?.wind_speed_10m;
+  unitWind.textContent =
+    units?.wind_speed_10m;
 }
 
 function renderAQI(airQualityInfo) {
-    aqiAdvice.textContent = airQualityInfo?.advice;
+  aqiAdvice.textContent = airQualityInfo?.advice;
 
-    aqiStatus.innerHTML = `
+  aqiStatus.innerHTML = `
         <span class="px-3 py-1 rounded-full text-xs font-bold ${airQualityInfo?.color} shadow-sm">
             ${airQualityInfo?.category}
         </span>
     `;
 
-    aqiIndex.classList.remove(
-        "text-emerald-300",
-        "text-orange-300",
-        "text-red-300",
-        "text-purple-300",
-        "text-rose-300"
-    );
+  aqiIndex.classList.remove(
+    "text-emerald-300",
+    "text-orange-300",
+    "text-red-300",
+    "text-purple-300",
+    "text-rose-300"
+  );
 
-    aqiIndex.classList.add(
-        airQualityInfo?.text_color
-    );
+  aqiIndex.classList.add(
+    airQualityInfo?.text_color
+  );
 
-    aqiIndex.textContent =
-        airQualityInfo?.value;
+  aqiIndex.textContent =
+    airQualityInfo?.value;
 }
 
 function renderWeather(data) {
-    const {
-        current_weather,
-        location,
-        units,
-        weather_info,
-        airQuality_info,
-    } = data;
+  const {
+    current_weather,
+    location,
+    units,
+    weather_info,
+    airQuality_info,
+  } = data;
 
-    renderLocation(location);
+  renderLocation(location);
 
-    renderTemperature(current_weather, units);
+  renderTemperature(current_weather, units);
 
-    renderWeatherCondition(weather_info);
+  renderWeatherCondition(weather_info);
 
-    renderHumidity(current_weather, units);
+  renderHumidity(current_weather, units);
 
-    renderWind(current_weather, units);
+  renderWind(current_weather, units);
 
-    renderAQI(airQuality_info);
+  renderAQI(airQuality_info);
 }
 
 //  Event Listner
@@ -555,7 +555,7 @@ const handlerSearch = async () => {
     renderWeather(response);
 
   } catch (error) {
-    console.log("App Error",error.message);
+    console.log("App Error", error.message);
     return null;
 
   }
@@ -563,3 +563,54 @@ const handlerSearch = async () => {
 }
 
 searchBtn.addEventListener("click", handlerSearch);
+
+const gecodingReverseApi = async (lat, long) => {
+  try {
+    const gecodingRes = await fetch(`${gecodingReverseUrl}/reverse?lat=${lat}&lon=${long}&format=json`);
+    const data = await gecodingRes.json();
+    if (!data) {
+      throw new Error("GecodingReverseApi Error");
+    }
+    const city = data?.address?.city;
+    const response = await App(city);
+    if (!response) {
+      throw new Error("App Error");
+    }
+    validateData(response);
+    renderWeather(response);
+  } catch (error) {
+    console.error("GecodingReverse", error.message);
+    return null;
+  }
+
+
+}
+
+// Gecoding Location
+const currentLocation = (position) => {
+  if (!position?.coords) {
+    console.log("Location not found");
+  }
+  const lat = position?.coords?.latitude;
+  const long = position?.coords?.longitude;
+  gecodingReverseApi(lat, long);
+
+}
+const currentLocationError = (error) => {
+  console.error("Location denied");
+  console.error(error.message);
+}
+window.addEventListener("load", async () => {
+  try {
+    if (navigator.geolocation) {
+      navigator.geolocation.getCurrentPosition(
+        currentLocation,
+        currentLocationError
+      )
+    }
+  } catch (error) {
+    console.error("Error", error.message);
+
+  }
+
+})
